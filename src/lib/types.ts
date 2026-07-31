@@ -33,6 +33,8 @@ export interface ProxyKey {
   /** Display preview, e.g. "grk_live_…9f2a". */
   tokenPreview: string;
   enabled: boolean;
+  /** True when the user supplied their own key instead of auto-generating. */
+  isCustom?: boolean;
   requestCount: number;
   lastUsedAt: number | null;
   createdAt: number;
@@ -46,12 +48,17 @@ export interface RotationMeta {
   updatedAt: number;
 }
 
+/** Which compatibility surface served a request. */
+export type ApiSurface = "gemini" | "openai";
+
 /** A single proxied request record for analytics. */
 export interface UsageLog {
   id: string;
   ts: number;
   model: string;
   stream: boolean;
+  /** Which endpoint family handled it. Absent on records written before this existed. */
+  api?: ApiSurface;
   upstreamKeyId: string | null;
   proxyKeyId: string | null;
   status: number;

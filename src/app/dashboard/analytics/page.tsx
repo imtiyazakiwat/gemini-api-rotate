@@ -36,7 +36,7 @@ export default function AnalyticsPage() {
 
   const load = useCallback(async () => {
     try {
-      setData(await api.analytics(300));
+      setData(await api.analytics(150));
       setErr(null);
     } catch (e) {
       setErr(e instanceof Error ? e.message : "Failed to load analytics");
@@ -45,8 +45,21 @@ export default function AnalyticsPage() {
 
   useEffect(() => {
     load();
-    const t = setInterval(load, 10000);
-    return () => clearInterval(t);
+    // Analytics reads many usage docs; refresh sparingly and only while the
+    // tab is visible to stay within Firestore quota.
+    let timer: ReturnType<typeof setInterval> | null = null;
+    const start = () => { if (!timer) timer = setInterval(load, 60000); };
+    const stop = () => { if (timer) { clearInterval(timer); timer = null; } };
+    const onVisibility = () => {
+      if (document.hidden) stop();
+      else { load(); start(); }
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    start();
+    return () => {
+      stop();
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
   }, [load]);
 
   const models = data ? Object.entries(data.byModel).sort((a, b) => b[1].count - a[1].count) : [];

@@ -1,8 +1,7 @@
 import { NextRequest } from "next/server";
 import { resolveProxyKey } from "./auth";
 import { selectKey, reportSuccess, reportFailure } from "./rotation";
-import { proxyCol, usageCol } from "./store";
-import { FieldValue } from "firebase-admin/firestore";
+import { writeUsage, bumpProxyKey } from "./usage";
 import type { UsageLog } from "./types";
 
 const GEMINI_BASE = "https://generativelanguage.googleapis.com";
@@ -200,7 +199,10 @@ function streamResponse(
     headers: {
       "content-type": upstream.headers.get("content-type") || "text/event-stream; charset=utf-8",
       "cache-control": "no-cache, no-transform",
-      connection: "keep-alive",
+      "connection": "keep-alive",
+      "Access-Control-Allow-Origin": "*",
+      "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+      "Access-Control-Allow-Headers": "Content-Type, Authorization, x-goog-api-key",
     },
   });
 }
@@ -224,25 +226,4 @@ function num(s: string, field: string): number | null {
   return m ? Number(m[1]) : null;
 }
 
-async function bumpProxyKey(uid: string, proxyKeyId: string) {
-  await proxyCol(uid).doc(proxyKeyId).set(
-    { requestCount: FieldValue.increment(1), lastUsedAt: Date.now() },
-    { merge: true }
-  ).catch(() => { /* non-fatal */ });
-}
 
-async function writeUsage(
-  uid: string,
-  partial: Omit<UsageLog, "id" | "ts" | "promptTokens" | "candidatesTokens" | "totalTokens" | "error"> &
-    Partial<Pick<UsageLog, "promptTokens" | "candidatesTokens" | "totalTokens" | "error">>
-) {
-  const log: Omit<UsageLog, "id"> = {
-    ...partial,
-    ts: Date.now(),
-    promptTokens: partial.promptTokens ?? null,
-    candidatesTokens: partial.candidatesTokens ?? null,
-    totalTokens: partial.totalTokens ?? null,
-    error: partial.error ?? null,
-  };
-  await usageCol(uid).add(log).catch(() => { /* non-fatal */ });
-}

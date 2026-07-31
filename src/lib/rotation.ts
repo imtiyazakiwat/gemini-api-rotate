@@ -28,13 +28,38 @@ function isUsable(k: UpstreamKey, now: number): boolean {
  */
 export async function selectKey(uid: string): Promise<SelectedKey | null> {
   const now = Date.now();
-  const doc = await upstreamCol(uid).doc("KdIFFuVDpv6YFpTAESMm").get();
-  if (doc.exists) {
-    const data = doc.data() as Omit<UpstreamKey, "id">;
-    if (data.keyEnc) {
-      return { id: doc.id, label: data.label, apiKey: decryptSecret(data.keyEnc) };
+
+  // Load all keys ordered by their pool position.
+  const snap = await upstreamCol(uid).orderBy("order", "asc").get();
+  if (snap.empty) return null;
+
+  const keys = snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<UpstreamKey, "id">) }));
+
+  // 1. Try the cached pointer first.
+  const rotDoc = await rotationRef(uid).get();
+  const currentId = rotDoc.exists ? (rotDoc.data() as { currentKeyId?: string }).currentKeyId : null;
+
+  if (currentId) {
+    const current = keys.find((k) => k.id === currentId);
+    if (current && isUsable(current, now) && current.keyEnc) {
+      return { id: current.id, label: current.label, apiKey: decryptSecret(current.keyEnc) };
     }
   }
+
+  // 2. Round-robin: find the next usable key after the current pointer.
+  const currentIdx = currentId ? keys.findIndex((k) => k.id === currentId) : -1;
+  const len = keys.length;
+
+  for (let i = 1; i <= len; i++) {
+    const k = keys[(currentIdx + i) % len];
+    if (isUsable(k, now) && k.keyEnc) {
+      // Persist the new pointer.
+      await rotationRef(uid).set({ currentKeyId: k.id, updatedAt: now }, { merge: true });
+      return { id: k.id, label: k.label, apiKey: decryptSecret(k.keyEnc) };
+    }
+  }
+
+  // All keys are cooling or disabled.
   return null;
 }
 

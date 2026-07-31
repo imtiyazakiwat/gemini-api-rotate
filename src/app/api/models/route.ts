@@ -19,15 +19,28 @@ const FALLBACK_MODELS = [
 
 // GET /api/models -> list models usable for generateContent.
 export const GET = withUser(async (_req, user) => {
-  const selected = await selectKey(user.uid);
+  let selected;
+  try {
+    selected = await selectKey(user.uid);
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    console.error("[models] selectKey threw:", msg);
+    return json({ models: FALLBACK_MODELS, source: "fallback", debug: { error: msg, uid: user.uid } });
+  }
+
   if (!selected) {
-    return json({ models: FALLBACK_MODELS, source: "fallback" });
+    console.error("[models] selectKey returned null for uid:", user.uid);
+    return json({ models: FALLBACK_MODELS, source: "fallback", debug: { reason: "selectKey returned null", uid: user.uid } });
   }
 
   try {
     const url = `${GEMINI_BASE}/v1beta/models?key=${encodeURIComponent(selected.apiKey)}&pageSize=200`;
     const res = await fetch(url);
-    if (!res.ok) return json({ models: FALLBACK_MODELS, source: "fallback" });
+    if (!res.ok) {
+      const errText = await res.text();
+      console.error("[models] Gemini API error:", res.status, errText.slice(0, 200));
+      return json({ models: FALLBACK_MODELS, source: "fallback", debug: { reason: "gemini_error", status: res.status } });
+    }
 
     const data = (await res.json()) as {
       models?: { name: string; supportedGenerationMethods?: string[] }[];
@@ -38,7 +51,9 @@ export const GET = withUser(async (_req, user) => {
       .sort();
 
     return json({ models: models.length ? models : FALLBACK_MODELS, source: models.length ? "live" : "fallback" });
-  } catch {
-    return json({ models: FALLBACK_MODELS, source: "fallback" });
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    console.error("[models] fetch threw:", msg);
+    return json({ models: FALLBACK_MODELS, source: "fallback", debug: { error: msg } });
   }
 });

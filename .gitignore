@@ -21,3 +21,5 @@ next-env.d.ts
 .DS_Store
 *.log
 npm-debug.log*
+env.txt
+.vercel

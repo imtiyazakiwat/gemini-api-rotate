@@ -73,3 +73,17 @@ export function generateProxyToken(): { raw: string; preview: string; hash: stri
     hash: sha256(raw),
   };
 }
+
+/** Validate a user-supplied custom proxy key and return hash + preview. */
+export function processCustomKey(
+  raw: string
+): { ok: true; hash: string; preview: string } | { ok: false; error: string } {
+  const key = raw.trim();
+  if (key.length < 8) {
+    return { ok: false, error: "Custom key must be at least 8 characters." };
+  }
+  if (!/^[a-zA-Z0-9\-_.\/]+$/.test(key)) {
+    return { ok: false, error: "Custom key may only contain letters, numbers, and - _ . /" };
+  }
+  return { ok: true, hash: sha256(key), preview: maskKey(key) };
+}

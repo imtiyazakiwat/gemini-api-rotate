@@ -1,6 +1,5 @@
 import { withUser, json, errorJson } from "@/lib/http";
-import { adminDb } from "@/lib/firebase-admin";
-import { proxyCol } from "@/lib/store";
+import { proxyCol, proxyIndexCol } from "@/lib/store";
 import type { ProxyKey } from "@/lib/types";
 
 export const runtime = "nodejs";
@@ -34,8 +33,8 @@ export const DELETE = withUser(async (_req, user, { params }) => {
 
   const { tokenHash } = snap.data() as ProxyKey;
   await ref.delete();
-  // Remove the global lookup index entry too.
-  if (tokenHash) await adminDb.collection("proxyKeyIndex").doc(tokenHash).delete();
+  // Remove the global lookup index entry too (namespaced to this app).
+  if (tokenHash) await proxyIndexCol().doc(tokenHash).delete();
 
   return json({ ok: true });
 });
