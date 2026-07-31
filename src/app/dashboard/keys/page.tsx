@@ -226,15 +226,33 @@ function ProxySection() {
     await load();
   }
 
-  const baseUrl = typeof window !== "undefined" ? `${window.location.origin}/api/gemini` : "/api/gemini";
+  const origin = typeof window !== "undefined" ? window.location.origin : "";
+  const geminiBaseUrl = `${origin}/api/gemini`;
+  const openaiBaseUrl = `${origin}/v1`;
 
   return (
     <section className="space-y-4">
       <h2 className="text-lg font-medium text-zinc-100">Proxy tokens (call this service)</h2>
-      <p className="text-sm text-muted">
-        Use these as your Gemini API key against base URL{" "}
-        <code className="rounded bg-panel2 px-1.5 py-0.5 font-mono text-xs text-accent">{baseUrl}</code>
-      </p>
+      <div className="space-y-1 text-sm text-muted">
+        <p>
+          Use a token below as your API key. Two base URLs are available:
+        </p>
+        <p>
+          Gemini SDK{" "}
+          <code className="rounded bg-panel2 px-1.5 py-0.5 font-mono text-xs text-accent">
+            {geminiBaseUrl}
+          </code>
+        </p>
+        <p>
+          OpenAI SDK{" "}
+          <code className="rounded bg-panel2 px-1.5 py-0.5 font-mono text-xs text-accent">
+            {openaiBaseUrl}
+          </code>{" "}
+          — works with <code className="font-mono text-xs">chat/completions</code>,{" "}
+          <code className="font-mono text-xs">embeddings</code>, and{" "}
+          <code className="font-mono text-xs">models</code>.
+        </p>
+      </div>
 
       <form onSubmit={mint} className="card flex flex-col gap-3">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end">

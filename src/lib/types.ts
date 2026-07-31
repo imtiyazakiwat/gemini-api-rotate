@@ -48,12 +48,17 @@ export interface RotationMeta {
   updatedAt: number;
 }
 
+/** Which compatibility surface served a request. */
+export type ApiSurface = "gemini" | "openai";
+
 /** A single proxied request record for analytics. */
 export interface UsageLog {
   id: string;
   ts: number;
   model: string;
   stream: boolean;
+  /** Which endpoint family handled it. Absent on records written before this existed. */
+  api?: ApiSurface;
   upstreamKeyId: string | null;
   proxyKeyId: string | null;
   status: number;
