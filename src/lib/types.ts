@@ -33,6 +33,8 @@ export interface ProxyKey {
   /** Display preview, e.g. "grk_live_…9f2a". */
   tokenPreview: string;
   enabled: boolean;
+  /** True when the user supplied their own key instead of auto-generating. */
+  isCustom?: boolean;
   requestCount: number;
   lastUsedAt: number | null;
   createdAt: number;

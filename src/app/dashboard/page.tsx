@@ -28,22 +28,54 @@ export default function OverviewPage() {
   const [analytics, setAnalytics] = useState<any>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const load = useCallback(async () => {
+  // status is cheap (a few key docs); analytics reads many usage docs, so we
+  // poll it far less often to stay friendly to Firestore quota.
+  const loadStatus = useCallback(async () => {
     try {
-      const [s, a] = await Promise.all([api.status(), api.analytics(200)]);
-      setStatus(s);
-      setAnalytics(a);
+      setStatus(await api.status());
       setError(null);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Failed to load");
     }
   }, []);
 
+  const loadAnalytics = useCallback(async () => {
+    try {
+      setAnalytics(await api.analytics(100));
+    } catch {
+      /* non-fatal: keep last value */
+    }
+  }, []);
+
   useEffect(() => {
-    load();
-    const t = setInterval(load, 5000);
-    return () => clearInterval(t);
-  }, [load]);
+    loadStatus();
+    loadAnalytics();
+
+    let statusTimer: ReturnType<typeof setInterval> | null = null;
+    let analyticsTimer: ReturnType<typeof setInterval> | null = null;
+
+    const start = () => {
+      if (!statusTimer) statusTimer = setInterval(loadStatus, 15000);
+      if (!analyticsTimer) analyticsTimer = setInterval(loadAnalytics, 60000);
+    };
+    const stop = () => {
+      if (statusTimer) { clearInterval(statusTimer); statusTimer = null; }
+      if (analyticsTimer) { clearInterval(analyticsTimer); analyticsTimer = null; }
+    };
+
+    // Only poll while the tab is visible — avoids burning reads in background.
+    const onVisibility = () => {
+      if (document.hidden) stop();
+      else { loadStatus(); start(); }
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    start();
+
+    return () => {
+      stop();
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
+  }, [loadStatus, loadAnalytics]);
 
   return (
     <div className="space-y-6">

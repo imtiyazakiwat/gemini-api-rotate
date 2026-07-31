@@ -9,16 +9,28 @@ import type {
 } from "./types";
 
 /**
- * Firestore data-access layer. Layout:
+ * Firestore data-access layer.
  *
- *   users/{uid}/upstreamKeys/{id}   -> UpstreamKey   (real Gemini keys, encrypted)
- *   users/{uid}/proxyKeys/{id}      -> ProxyKey      (tokens used to call us)
- *   users/{uid}/meta/rotation       -> RotationMeta  (cached current key pointer)
- *   users/{uid}/usage/{id}          -> UsageLog      (analytics)
- *   proxyKeyIndex/{tokenHash}       -> { uid, keyId } (global O(1) token lookup)
+ * IMPORTANT: this Firebase project is shared with other apps (a gym-management
+ * app already owns top-level `users`, `payments`, etc.). To avoid any
+ * collision, ALL data for this app lives under a single namespace document:
+ *
+ *   apps/geminiRotator/users/{uid}/upstreamKeys/{id}  -> UpstreamKey (encrypted)
+ *   apps/geminiRotator/users/{uid}/proxyKeys/{id}     -> ProxyKey
+ *   apps/geminiRotator/users/{uid}/meta/rotation      -> RotationMeta (current key)
+ *   apps/geminiRotator/users/{uid}/usage/{id}         -> UsageLog (analytics)
+ *   apps/geminiRotator/proxyKeyIndex/{tokenHash}      -> { uid, keyId } (O(1) lookup)
  */
 
-const userRef = (uid: string) => adminDb.collection("users").doc(uid);
+const APP_NS = "geminiRotator";
+
+/** Namespace root: apps/geminiRotator */
+export const appRoot = adminDb.collection("apps").doc(APP_NS);
+
+const userRef = (uid: string) => appRoot.collection("users").doc(uid);
+
+/** Global proxy-token hash index (scoped to this app). */
+export const proxyIndexCol = () => appRoot.collection("proxyKeyIndex");
 
 export const upstreamCol = (uid: string) => userRef(uid).collection("upstreamKeys");
 export const proxyCol = (uid: string) => userRef(uid).collection("proxyKeys");

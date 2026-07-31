@@ -1,7 +1,7 @@
 import { NextRequest } from "next/server";
 import { adminAuth } from "./firebase-admin";
-import { adminDb } from "./firebase-admin";
 import { sha256 } from "./crypto";
+import { proxyIndexCol, proxyCol } from "./store";
 import type { ProxyKey } from "./types";
 
 export interface AuthedUser {
@@ -52,22 +52,13 @@ export async function resolveProxyKey(
   if (!token) return null;
 
   const hash = sha256(token);
-  // proxyKeys are stored per user under users/{uid}/proxyKeys/{id}; we keep a
-  // top-level index for O(1) lookup by hash.
-  const snap = await adminDb
-    .collection("proxyKeyIndex")
-    .doc(hash)
-    .get();
+  // Look up the token hash in this app's namespaced index for O(1) resolution.
+  const snap = await proxyIndexCol().doc(hash).get();
   if (!snap.exists) return null;
   const { uid, keyId } = snap.data() as { uid: string; keyId: string };
   if (!uid || !keyId) return null;
 
-  const keyDoc = await adminDb
-    .collection("users")
-    .doc(uid)
-    .collection("proxyKeys")
-    .doc(keyId)
-    .get();
+  const keyDoc = await proxyCol(uid).doc(keyId).get();
   if (!keyDoc.exists) return null;
 
   const proxyKey = { id: keyDoc.id, ...(keyDoc.data() as Omit<ProxyKey, "id">) };

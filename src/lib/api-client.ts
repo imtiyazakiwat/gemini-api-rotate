@@ -39,8 +39,11 @@ export const api = {
 
   // ---- Proxy tokens ----
   listProxy: () => authedFetch("/api/keys/proxy").then((r) => asJson<{ keys: any[] }>(r)),
-  addProxy: (label: string) =>
-    authedFetch("/api/keys/proxy", { method: "POST", body: JSON.stringify({ label }) }).then((r) => asJson<{ key: any; token: string }>(r)),
+  addProxy: (label: string, customKey?: string) =>
+    authedFetch("/api/keys/proxy", {
+      method: "POST",
+      body: JSON.stringify({ label, ...(customKey && { customKey }) }),
+    }).then((r) => asJson<{ key: any; token: string }>(r)),
   patchProxy: (id: string, patch: Record<string, unknown>) =>
     authedFetch(`/api/keys/proxy/${id}`, { method: "PATCH", body: JSON.stringify(patch) }).then((r) => asJson(r)),
   deleteProxy: (id: string) =>

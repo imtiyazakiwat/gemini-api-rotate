@@ -200,7 +200,10 @@ function streamResponse(
     headers: {
       "content-type": upstream.headers.get("content-type") || "text/event-stream; charset=utf-8",
       "cache-control": "no-cache, no-transform",
-      connection: "keep-alive",
+      "connection": "keep-alive",
+      "Access-Control-Allow-Origin": "*",
+      "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+      "Access-Control-Allow-Headers": "Content-Type, Authorization, x-goog-api-key",
     },
   });
 }

@@ -1,0 +1,21 @@
+rules_version = '2';
+
+// Security model for the Gemini Key Rotator.
+//
+// This app NEVER reads or writes Firestore from the browser. All data access
+// goes through the Next.js server using the Firebase ADMIN SDK, which bypasses
+// these rules. Therefore the safest posture is to deny every client (web SDK)
+// request outright — no token, key, or usage data can ever be read client-side.
+//
+// WARNING: deploying these rules locks down the ENTIRE database for client
+// access. Only deploy to a project dedicated to this app (or after removing any
+// other app that relied on client-side Firestore access).
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Deny all direct client access. Server (Admin SDK) is unaffected.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
